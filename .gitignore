@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.env
+out/
+data/raw/
+data/private/
+HANDOFF.md
+EXECUTION_PLAN.md
+*.key
