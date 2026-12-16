@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+title: "Microbiome Time Atlas"
+message: "Please cite this repository as:"
+authors:
+  - family-names: "Bentes"
+    given-names: "João"
+abstract: "Public observation layer for temporal metagenomics: pathway trajectories over time, co-occurrence networks with bootstrap stability, and simple metabolic complementarity, with uncertainty stated out loud."
+repository-code: "https://github.com/JB5000/microbiome-time-atlas"
+license: "MIT"
+url: "https://github.com/JB5000/microbiome-time-atlas"
