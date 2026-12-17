@@ -12,8 +12,15 @@ from .demo_data import METABOLITES, PATHWAYS
 def _ranks(values: list[float]) -> list[float]:
     order = sorted(range(len(values)), key=lambda i: values[i])
     ranks = [0.0] * len(values)
-    for rank, idx in enumerate(order):
-        ranks[idx] = float(rank + 1)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        average_rank = (i + 1 + j + 1) / 2
+        for k in range(i, j + 1):
+            ranks[order[k]] = float(average_rank)
+        i = j + 1
     return ranks
 
 

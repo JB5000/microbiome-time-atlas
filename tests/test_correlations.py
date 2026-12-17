@@ -1,0 +1,59 @@
+import unittest
+
+from microbiome_time_atlas.atlas import _clr, _ranks, network_edges, pearson, spearman
+from microbiome_time_atlas.demo_data import TAXA, generate
+
+
+class RanksAndCorrelationsTests(unittest.TestCase):
+    def test_ranks_distinct_and_ties_averaged(self) -> None:
+        self.assertEqual(_ranks([30.0, 10.0, 20.0]), [3.0, 1.0, 2.0])
+        self.assertEqual(_ranks([10.0, 10.0, 5.0]), [2.5, 2.5, 1.0])
+
+    def test_spearman_perfect_and_degenerate_cases(self) -> None:
+        self.assertAlmostEqual(spearman([1, 2, 3, 4], [10, 20, 30, 40]), 1.0)
+        self.assertAlmostEqual(spearman([1, 2, 3, 4], [40, 30, 20, 10]), -1.0)
+        self.assertEqual(spearman([1, 2], [1, 2]), 0.0)
+        self.assertEqual(spearman([1, 2, 3], [1, 2]), 0.0)
+        self.assertEqual(spearman([7, 7, 7, 7], [1, 2, 3, 4]), 0.0)
+
+    def test_pearson_perfect_and_constant(self) -> None:
+        self.assertAlmostEqual(pearson([1, 2, 3, 4], [2, 4, 6, 8]), 1.0)
+        self.assertAlmostEqual(pearson([1, 2, 3, 4], [8, 6, 4, 2]), -1.0)
+        self.assertEqual(pearson([5, 5, 5], [1, 2, 3]), 0.0)
+
+
+class ClrTests(unittest.TestCase):
+    def test_clr_sums_to_zero_per_timepoint(self) -> None:
+        out = _clr({"a": [1.0, 4.0], "b": [2.0, 2.0], "c": [4.0, 1.0]})
+        for i in range(2):
+            self.assertAlmostEqual(sum(out[t][i] for t in out), 0.0, places=9)
+
+    def test_clr_single_taxon_is_zero(self) -> None:
+        self.assertEqual(_clr({"only": [3.0, 9.0]}), {"only": [0.0, 0.0]})
+
+    def test_network_edges_empty_for_constant_series(self) -> None:
+        abundances = {"a": [1.0] * 6, "b": [2.0] * 6, "c": [3.0] * 6}
+        self.assertEqual(network_edges(abundances), [])
+
+
+class DemoDataTests(unittest.TestCase):
+    def test_generate_is_deterministic_and_shaped(self) -> None:
+        times_a, abundances_a = generate(24, 7)
+        times_b, abundances_b = generate(24, 7)
+
+        self.assertEqual(times_a, list(range(24)))
+        self.assertEqual(times_a, times_b)
+        self.assertEqual(abundances_a, abundances_b)
+        self.assertEqual(sorted(abundances_a), sorted(TAXA))
+        for series in abundances_a.values():
+            self.assertEqual(len(series), 24)
+            self.assertTrue(all(v > 0 for v in series))
+
+    def test_generate_changes_with_seed(self) -> None:
+        _times, abundances_a = generate(24, 7)
+        _times, abundances_b = generate(24, 8)
+        self.assertNotEqual(abundances_a["TaxonA_riser"], abundances_b["TaxonA_riser"])
+
+
+if __name__ == "__main__":
+    unittest.main()
