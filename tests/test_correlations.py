@@ -49,6 +49,17 @@ class DemoDataTests(unittest.TestCase):
             self.assertEqual(len(series), 24)
             self.assertTrue(all(v > 0 for v in series))
 
+    def test_generate_rejects_nonpositive_timepoints(self) -> None:
+        with self.assertRaises(ValueError):
+            generate(0, 7)
+        with self.assertRaises(ValueError):
+            generate(-3, 7)
+
+    def test_generate_single_timepoint_shape(self) -> None:
+        times, abundances = generate(1, 7)
+        self.assertEqual(times, [0])
+        self.assertTrue(all(len(series) == 1 for series in abundances.values()))
+
     def test_generate_changes_with_seed(self) -> None:
         _times, abundances_a = generate(24, 7)
         _times, abundances_b = generate(24, 8)

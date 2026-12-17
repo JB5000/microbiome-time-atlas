@@ -39,6 +39,8 @@ METABOLITES = {
 
 def generate(n_timepoints: int = 24, seed: int = 7) -> tuple[list[int], dict[str, list[float]]]:
     """Return (timepoints, taxon -> relative abundances per timepoint)."""
+    if n_timepoints < 1:
+        raise ValueError(f"n_timepoints must be >= 1, got {n_timepoints}")
     rng = random.Random(seed)
     times = list(range(n_timepoints))
     raw: dict[str, list[float]] = {taxon: [] for taxon in TAXA}
