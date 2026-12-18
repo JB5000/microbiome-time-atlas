@@ -1,6 +1,6 @@
 import unittest
 
-from microbiome_time_atlas.atlas import _clr, _ranks, network_edges, pearson, spearman
+from microbiome_time_atlas.atlas import _clr, _ranks, network_edges, pathway_trajectories, pearson, spearman
 from microbiome_time_atlas.demo_data import TAXA, generate
 
 
@@ -64,6 +64,22 @@ class DemoDataTests(unittest.TestCase):
         _times, abundances_a = generate(24, 7)
         _times, abundances_b = generate(24, 8)
         self.assertNotEqual(abundances_a["TaxonA_riser"], abundances_b["TaxonA_riser"])
+
+
+class PathwayTrajectoryEdgeTests(unittest.TestCase):
+    def test_all_zero_abundances_give_zero_trend_and_volatility(self) -> None:
+        rows = pathway_trajectories([0, 1, 2], {taxon: [0.0, 0.0, 0.0] for taxon in TAXA})
+        self.assertEqual(len(rows), 4)
+        for row in rows:
+            self.assertEqual(row["trend_spearman"], 0.0)
+            self.assertEqual(row["volatility_cv"], 0.0)
+            self.assertEqual(row["mean_relative_activity"], 0.0)
+
+    def test_missing_taxa_are_skipped_not_fatal(self) -> None:
+        rows = pathway_trajectories([0, 1, 2, 3], {"TaxonA_riser": [0.1, 0.2, 0.3, 0.4]})
+        by_pathway = {row["pathway"]: row for row in rows}
+        self.assertAlmostEqual(by_pathway["short_chain_fatty_acid"]["mean_relative_activity"], 0.25)
+        self.assertEqual(by_pathway["vitamin_production"]["mean_relative_activity"], 0.0)
 
 
 if __name__ == "__main__":
