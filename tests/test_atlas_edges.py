@@ -1,0 +1,125 @@
+"""Edge-case tests for atlas correlation and CLR helpers."""
+from __future__ import annotations
+
+import math
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from microbiome_time_atlas.atlas import (  # noqa: E402
+    _clr,
+    _ranks,
+    complementarity,
+    network_edges,
+    pathway_trajectories,
+    pearson,
+    spearman,
+)
+from microbiome_time_atlas.demo_data import PATHWAYS  # noqa: E402
+
+
+class RanksTests(unittest.TestCase):
+    def test_ties_get_average_ranks(self) -> None:
+        self.assertEqual(_ranks([10.0, 10.0, 20.0]), [1.5, 1.5, 3.0])
+
+    def test_distinct_values(self) -> None:
+        self.assertEqual(_ranks([3.0, 1.0, 2.0]), [3.0, 1.0, 2.0])
+
+    def test_empty(self) -> None:
+        self.assertEqual(_ranks([]), [])
+
+
+class SpearmanTests(unittest.TestCase):
+    def test_too_short_and_mismatched_return_zero(self) -> None:
+        self.assertEqual(spearman([1.0, 2.0], [1.0, 2.0]), 0.0)
+        self.assertEqual(spearman([1.0, 2.0, 3.0], [1.0, 2.0]), 0.0)
+
+    def test_constant_series_returns_zero(self) -> None:
+        self.assertEqual(spearman([5.0, 5.0, 5.0], [1.0, 2.0, 3.0]), 0.0)
+
+    def test_perfect_negative(self) -> None:
+        self.assertAlmostEqual(spearman([1.0, 2.0, 3.0, 4.0], [4.0, 3.0, 2.0, 1.0]), -1.0)
+
+    def test_ties_average_rank_value(self) -> None:
+        # ranks x=[1.5,1.5,3,4], y=[1,2.5,2.5,4] -> 3.75/4.5
+        self.assertAlmostEqual(
+            spearman([1.0, 1.0, 2.0, 3.0], [1.0, 2.0, 2.0, 3.0]), 3.75 / 4.5, places=6
+        )
+
+
+class PearsonTests(unittest.TestCase):
+    def test_guards_return_zero(self) -> None:
+        self.assertEqual(pearson([1.0, 2.0], [1.0, 2.0]), 0.0)
+        self.assertEqual(pearson([1.0, 2.0, 3.0], [1.0]), 0.0)
+        self.assertEqual(pearson([7.0, 7.0, 7.0], [1.0, 2.0, 3.0]), 0.0)
+
+    def test_perfect_positive_and_known_value(self) -> None:
+        self.assertAlmostEqual(pearson([1.0, 2.0, 3.0], [2.0, 4.0, 6.0]), 1.0)
+        self.assertAlmostEqual(pearson([1.0, 2.0, 3.0], [1.0, 3.0, 2.0]), 0.5)
+
+
+class ClrTests(unittest.TestCase):
+    def test_zero_members_floored_and_centred(self) -> None:
+        out = _clr({"A": [0.0, 0.5], "B": [0.5, 0.5]})
+        for series in out.values():
+            for value in series:
+                self.assertTrue(math.isfinite(value))
+        for i in range(2):
+            self.assertAlmostEqual(out["A"][i] + out["B"][i], 0.0, places=9)
+
+    def test_single_taxon_is_all_zero(self) -> None:
+        self.assertEqual(_clr({"A": [0.1, 0.9]}), {"A": [0.0, 0.0]})
+
+
+class PathwayEdgeTests(unittest.TestCase):
+    def test_missing_taxa_are_skipped_in_sums(self) -> None:
+        times = [0, 1, 2]
+        abundances = {"TaxonA_riser": [0.1, 0.2, 0.3]}
+        rows = {r["pathway"]: r for r in pathway_trajectories(times, abundances)}
+        # short_chain_fatty_acid = TaxonA_riser + TaxonG_stable; G absent.
+        self.assertEqual(rows["short_chain_fatty_acid"]["series"], [0.1, 0.2, 0.3])
+
+    def test_empty_abundances_give_zero_activity(self) -> None:
+        rows = pathway_trajectories([0, 1, 2], {})
+        self.assertEqual(len(rows), len(PATHWAYS))
+        for row in rows:
+            self.assertEqual(row["mean_relative_activity"], 0.0)
+            self.assertEqual(row["volatility_cv"], 0.0)
+            self.assertEqual(row["trend_spearman"], 0.0)
+
+
+class NetworkEdgeEdgeTests(unittest.TestCase):
+    def test_impossible_threshold_gives_no_edges(self) -> None:
+        abundances = {"A": [0.1, 0.2, 0.3, 0.4], "B": [0.4, 0.3, 0.2, 0.1]}
+        self.assertEqual(network_edges(abundances, n_boot=5, min_correlation=1.1), [])
+
+    def test_constant_taxa_give_no_edges(self) -> None:
+        abundances = {"A": [0.5] * 6, "B": [0.5] * 6}
+        self.assertEqual(network_edges(abundances, n_boot=5), [])
+
+    def test_single_taxon_gives_no_edges(self) -> None:
+        self.assertEqual(network_edges({"A": [0.1, 0.5, 0.9]}, n_boot=5), [])
+
+    def test_same_seed_is_deterministic(self) -> None:
+        abundances = {
+            "A": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "B": [0.6, 0.5, 0.4, 0.3, 0.2, 0.1],
+            "C": [0.3, 0.3, 0.4, 0.4, 0.3, 0.3],
+        }
+        first = network_edges(abundances, n_boot=10, seed=3)
+        second = network_edges(abundances, n_boot=10, seed=3)
+        self.assertEqual(first, second)
+
+
+class ComplementarityEdgeTests(unittest.TestCase):
+    def test_expected_link_count_from_synthetic_traits(self) -> None:
+        links = complementarity()
+        self.assertEqual(len(links), 4)
+        by_metabolite = {m: sum(1 for link in links if link["metabolite"] == m) for m in ("metabolite_X", "metabolite_Y", "metabolite_Z")}
+        self.assertEqual(by_metabolite, {"metabolite_X": 2, "metabolite_Y": 1, "metabolite_Z": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
