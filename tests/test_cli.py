@@ -43,5 +43,70 @@ class CliTests(unittest.TestCase):
             self.assertIn("Nothing here is a biological claim", summary_text)
 
 
+class CliDeterminismTests(unittest.TestCase):
+    def _run(self, out_dir: Path, seed: int) -> subprocess.CompletedProcess:
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(ROOT / "src")
+        return subprocess.run(
+            [sys.executable, "-m", "microbiome_time_atlas.cli", "--out", str(out_dir), "--seed", str(seed)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env=env,
+        )
+
+    def test_same_seed_reproduces_identical_outputs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "first"
+            second = Path(tmp) / "second"
+            self.assertEqual(self._run(first, 7).returncode, 0)
+            self.assertEqual(self._run(second, 7).returncode, 0)
+            for name in ("trajectories.csv", "pathway_summary.csv", "network_edges.csv", "summary.md"):
+                self.assertEqual(
+                    (first / name).read_bytes(),
+                    (second / name).read_bytes(),
+                    msg=name,
+                )
+
+    def test_different_seed_changes_trajectories(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "base"
+            other = Path(tmp) / "other"
+            self.assertEqual(self._run(base, 7).returncode, 0)
+            self.assertEqual(self._run(other, 8).returncode, 0)
+            self.assertNotEqual(
+                (base / "trajectories.csv").read_bytes(),
+                (other / "trajectories.csv").read_bytes(),
+            )
+
+    def test_output_contents_and_summary_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            result = self._run(out_dir, 7)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("4 pathways", result.stdout)
+            self.assertIn("4 complementarity links", result.stdout)
+
+            with (out_dir / "trajectories.csv").open(newline="", encoding="utf-8") as handle:
+                traj_rows = list(csv.reader(handle))
+            self.assertEqual(len(traj_rows), 25)  # header + 24 timepoints
+            header = traj_rows[0]
+            self.assertEqual(header[0], "timepoint")
+            self.assertEqual(header[1:], sorted(header[1:]))
+
+            with (out_dir / "pathway_summary.csv").open(newline="", encoding="utf-8") as handle:
+                summary_rows = list(csv.DictReader(handle))
+            self.assertEqual(
+                [r["pathway"] for r in summary_rows],
+                sorted(r["pathway"] for r in summary_rows),
+            )
+
+            summary_text = (out_dir / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("short_chain_fatty_acid", summary_text)
+            self.assertIn("sulfur_cycling", summary_text)
+            self.assertIn("Association is not interaction", summary_text)
+
+
+
 if __name__ == "__main__":
     unittest.main()
