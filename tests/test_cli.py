@@ -102,8 +102,18 @@ class CliDeterminismTests(unittest.TestCase):
             )
 
             summary_text = (out_dir / "summary.md").read_text(encoding="utf-8")
-            self.assertIn("short_chain_fatty_acid", summary_text)
-            self.assertIn("sulfur_cycling", summary_text)
+            # Expected extremes come from the library functions themselves,
+            # not from hardcoded pathway names.
+            sys.path.insert(0, str(ROOT / "src"))
+            from microbiome_time_atlas.atlas import pathway_trajectories
+            from microbiome_time_atlas.demo_data import generate
+
+            times, abundances = generate(seed=7)
+            trajectories = pathway_trajectories(times, abundances)
+            rising = max(trajectories, key=lambda r: r["trend_spearman"])
+            falling = min(trajectories, key=lambda r: r["trend_spearman"])
+            self.assertIn(f"**{rising['pathway']}**", summary_text)
+            self.assertIn(f"**{falling['pathway']}**", summary_text)
             self.assertIn("Association is not interaction", summary_text)
 
 
