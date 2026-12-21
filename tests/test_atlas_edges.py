@@ -142,5 +142,23 @@ class NegativeAssociationTests(unittest.TestCase):
         self.assertEqual(len(edges), 1)
 
 
+class ShortSeriesPathwayTests(unittest.TestCase):
+    def test_single_timepoint_has_no_trend_or_volatility(self) -> None:
+        rows = {r["pathway"]: r for r in pathway_trajectories([0], {"TaxonA_riser": [0.5]})}
+        row = rows["short_chain_fatty_acid"]
+        self.assertEqual(row["series"], [0.5])
+        self.assertEqual(row["mean_relative_activity"], 0.5)
+        self.assertEqual(row["trend_spearman"], 0.0)
+        self.assertEqual(row["volatility_cv"], 0.0)
+
+    def test_two_timepoints_volatility_without_trend(self) -> None:
+        rows = {r["pathway"]: r for r in pathway_trajectories([0, 1], {"TaxonA_riser": [0.2, 0.4]})}
+        row = rows["short_chain_fatty_acid"]
+        self.assertEqual(row["series"], [0.2, 0.4])
+        self.assertEqual(row["mean_relative_activity"], 0.3)
+        self.assertEqual(row["trend_spearman"], 0.0)
+        self.assertEqual(row["volatility_cv"], 0.333)
+
+
 if __name__ == "__main__":
     unittest.main()
