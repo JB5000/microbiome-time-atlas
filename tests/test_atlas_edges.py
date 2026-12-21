@@ -160,5 +160,16 @@ class ShortSeriesPathwayTests(unittest.TestCase):
         self.assertEqual(row["volatility_cv"], 0.333)
 
 
+class NetworkOrderingTests(unittest.TestCase):
+    def test_edges_sorted_by_descending_absolute_correlation(self) -> None:
+        _times, abundances = generate(24, 7)
+        edges = network_edges(abundances, n_boot=20, seed=11)
+        self.assertGreaterEqual(len(edges), 2)
+        magnitudes = [abs(e["clr_correlation"]) for e in edges]
+        self.assertEqual(magnitudes, sorted(magnitudes, reverse=True))
+        for edge in edges:
+            self.assertIn(edge["reading"], ("positive association", "negative association"))
+
+
 if __name__ == "__main__":
     unittest.main()
