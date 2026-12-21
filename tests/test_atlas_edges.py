@@ -17,7 +17,7 @@ from microbiome_time_atlas.atlas import (  # noqa: E402
     pearson,
     spearman,
 )
-from microbiome_time_atlas.demo_data import PATHWAYS  # noqa: E402
+from microbiome_time_atlas.demo_data import PATHWAYS, generate  # noqa: E402
 
 
 class RanksTests(unittest.TestCase):
@@ -119,6 +119,27 @@ class ComplementarityEdgeTests(unittest.TestCase):
         self.assertEqual(len(links), 4)
         by_metabolite = {m: sum(1 for link in links if link["metabolite"] == m) for m in ("metabolite_X", "metabolite_Y", "metabolite_Z")}
         self.assertEqual(by_metabolite, {"metabolite_X": 2, "metabolite_Y": 1, "metabolite_Z": 1})
+
+
+class NegativeAssociationTests(unittest.TestCase):
+    def test_two_taxa_perfectly_anticorrelated_give_negative_edge(self) -> None:
+        abundances = {
+            "A": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "B": [0.6, 0.5, 0.4, 0.3, 0.2, 0.1],
+        }
+        edges = network_edges(abundances, n_boot=20, seed=5)
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]["clr_correlation"], -1.0)
+        self.assertEqual(edges[0]["reading"], "negative association")
+        self.assertEqual(edges[0]["stability"], 1.0)
+
+    def test_correlation_exactly_at_threshold_is_kept(self) -> None:
+        abundances = {
+            "A": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "B": [0.6, 0.5, 0.4, 0.3, 0.2, 0.1],
+        }
+        edges = network_edges(abundances, n_boot=20, seed=5, min_correlation=1.0)
+        self.assertEqual(len(edges), 1)
 
 
 if __name__ == "__main__":
