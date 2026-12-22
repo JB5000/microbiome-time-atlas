@@ -118,5 +118,30 @@ class CliDeterminismTests(unittest.TestCase):
 
 
 
+class CliArgTests(unittest.TestCase):
+    def _run_cli_module(self, *args: str) -> subprocess.CompletedProcess:
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(ROOT / "src")
+        return subprocess.run(
+            [sys.executable, "-m", "microbiome_time_atlas.cli", *args],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env=env,
+        )
+
+    def test_cli_help_lists_out_and_seed(self) -> None:
+        result = self._run_cli_module("--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--out", result.stdout)
+        self.assertIn("--seed", result.stdout)
+
+    def test_cli_rejects_non_integer_seed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run_cli_module("--out", str(Path(tmp) / "out"), "--seed", "abc")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--seed", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
