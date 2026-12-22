@@ -184,5 +184,22 @@ class NetworkThresholdEdgeTests(unittest.TestCase):
         self.assertEqual(edges[0]["clr_correlation"], -1.0)
 
 
+class RoundingAndSinglePointTests(unittest.TestCase):
+    def test_pathway_series_and_mean_are_rounded_to_four_places(self) -> None:
+        abundances = {
+            "TaxonA_riser": [0.11115, 0.22225, 0.33335],
+            "TaxonG_stable": [0.1, 0.1, 0.1],
+        }
+        rows = {r["pathway"]: r for r in pathway_trajectories([0, 1, 2], abundances)}
+        row = rows["short_chain_fatty_acid"]
+        self.assertEqual(row["series"], [0.2112, 0.3223, 0.4334])
+        self.assertEqual(row["mean_relative_activity"], 0.3223)
+
+    def test_clr_with_single_timepoint_centres_the_pair(self) -> None:
+        out = _clr({"A": [0.2], "B": [0.8]})
+        self.assertAlmostEqual(out["A"][0], -math.log(2))
+        self.assertAlmostEqual(out["B"][0], math.log(2))
+
+
 if __name__ == "__main__":
     unittest.main()
