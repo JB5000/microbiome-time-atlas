@@ -143,5 +143,50 @@ class CliArgTests(unittest.TestCase):
             self.assertIn("--seed", result.stderr)
 
 
+class NetworkCsvTests(unittest.TestCase):
+    def test_network_and_complementarity_csvs_match_library(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(ROOT / "src")
+            result = subprocess.run(
+                [sys.executable, "-m", "microbiome_time_atlas.cli", "--out", str(out_dir), "--seed", "7"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            sys.path.insert(0, str(ROOT / "src"))
+            from microbiome_time_atlas.atlas import complementarity, network_edges
+            from microbiome_time_atlas.demo_data import generate
+
+            _times, abundances = generate(seed=7)
+            edges = network_edges(abundances)
+
+            with (out_dir / "network_edges.csv").open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(
+                    reader.fieldnames,
+                    ["taxon_a", "taxon_b", "clr_correlation", "stability", "reading"],
+                )
+                csv_edges = list(reader)
+            self.assertEqual(len(csv_edges), len(edges))
+            self.assertGreaterEqual(len(csv_edges), 1)
+            self.assertEqual(csv_edges[0]["taxon_a"], edges[0]["taxon_a"])
+            self.assertEqual(csv_edges[0]["taxon_b"], edges[0]["taxon_b"])
+            self.assertEqual(float(csv_edges[0]["clr_correlation"]), edges[0]["clr_correlation"])
+
+            with (out_dir / "complementarity.csv").open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(
+                    reader.fieldnames,
+                    ["metabolite", "producer_taxon", "consumer_taxon", "reading"],
+                )
+                links = list(reader)
+            self.assertEqual(len(links), len(complementarity()))
+
+
 if __name__ == "__main__":
     unittest.main()
