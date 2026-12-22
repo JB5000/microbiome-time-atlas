@@ -171,5 +171,18 @@ class NetworkOrderingTests(unittest.TestCase):
             self.assertIn(edge["reading"], ("positive association", "negative association"))
 
 
+class NetworkThresholdEdgeTests(unittest.TestCase):
+    def test_zero_threshold_still_rejects_uncorrelated_constants(self) -> None:
+        abundances = {"A": [0.5] * 6, "B": [0.5] * 6}
+        self.assertEqual(network_edges(abundances, n_boot=5, min_correlation=0.0), [])
+
+    def test_single_bootstrap_keeps_perfect_pair_at_full_stability(self) -> None:
+        abundances = {"A": [0.1, 0.2, 0.3, 0.4], "B": [0.4, 0.3, 0.2, 0.1]}
+        edges = network_edges(abundances, n_boot=1, seed=42)
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]["stability"], 1.0)
+        self.assertEqual(edges[0]["clr_correlation"], -1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
