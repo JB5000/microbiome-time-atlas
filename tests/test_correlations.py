@@ -82,5 +82,16 @@ class PathwayTrajectoryEdgeTests(unittest.TestCase):
         self.assertEqual(by_pathway["vitamin_production"]["mean_relative_activity"], 0.0)
 
 
+class GenerateDefaultsTests(unittest.TestCase):
+    def test_defaults_match_explicit_24_and_seed_7(self) -> None:
+        self.assertEqual(generate(), generate(24, 7))
+
+    def test_prefix_is_independent_of_total_length(self) -> None:
+        _t3, short = generate(3, 7)
+        _t24, long = generate(24, 7)
+        for taxon in TAXA:
+            self.assertEqual(short[taxon], long[taxon][:3])
+
+
 if __name__ == "__main__":
     unittest.main()
