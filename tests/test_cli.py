@@ -188,5 +188,46 @@ class NetworkCsvTests(unittest.TestCase):
             self.assertEqual(len(links), len(complementarity()))
 
 
+class CliNestedOutTests(unittest.TestCase):
+    def test_cli_creates_nested_output_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "a" / "b" / "c"
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(ROOT / "src")
+            result = subprocess.run(
+                [sys.executable, "-m", "microbiome_time_atlas.cli", "--out", str(out_dir), "--seed", "7"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((out_dir / "summary.md").is_file())
+
+    def test_summary_reports_mean_volatility_from_library(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(ROOT / "src")
+            result = subprocess.run(
+                [sys.executable, "-m", "microbiome_time_atlas.cli", "--out", str(out_dir), "--seed", "7"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            sys.path.insert(0, str(ROOT / "src"))
+            import statistics
+
+            from microbiome_time_atlas.atlas import pathway_trajectories
+            from microbiome_time_atlas.demo_data import generate
+
+            times, abundances = generate(seed=7)
+            mean_cv = statistics.mean(r["volatility_cv"] for r in pathway_trajectories(times, abundances))
+            summary_text = (out_dir / "summary.md").read_text(encoding="utf-8")
+            self.assertIn(f"Mean pathway volatility (CV): **{mean_cv:.2f}**", summary_text)
+
+
 if __name__ == "__main__":
     unittest.main()
