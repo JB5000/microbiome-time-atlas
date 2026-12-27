@@ -217,5 +217,17 @@ class BoundaryInvariantTests(unittest.TestCase):
             self.assertEqual(link["reading"], "predicted cross-feeding link (synthetic traits)")
 
 
+class PathwayShapeTests(unittest.TestCase):
+    def test_rows_are_sorted_by_pathway(self) -> None:
+        rows = pathway_trajectories([0, 1, 2], {"TaxonA_riser": [0.1, 0.2, 0.3]})
+        names = [r["pathway"] for r in rows]
+        self.assertEqual(names, sorted(names))
+
+    def test_every_series_matches_the_number_of_timepoints(self) -> None:
+        rows = pathway_trajectories([0, 1, 2, 3, 4], {"TaxonA_riser": [0.1] * 5})
+        for row in rows:
+            self.assertEqual(len(row["series"]), 5)
+
+
 if __name__ == "__main__":
     unittest.main()
