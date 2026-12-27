@@ -229,5 +229,35 @@ class CliNestedOutTests(unittest.TestCase):
             self.assertIn(f"Mean pathway volatility (CV): **{mean_cv:.2f}**", summary_text)
 
 
+class StrongestAssociationLineTests(unittest.TestCase):
+    def test_summary_line_matches_the_strongest_library_edge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "out"
+            env = dict(os.environ)
+            env["PYTHONPATH"] = str(ROOT / "src")
+            result = subprocess.run(
+                [sys.executable, "-m", "microbiome_time_atlas.cli", "--out", str(out_dir), "--seed", "7"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            sys.path.insert(0, str(ROOT / "src"))
+            from microbiome_time_atlas.atlas import network_edges
+            from microbiome_time_atlas.demo_data import generate
+
+            _times, abundances = generate(seed=7)
+            strongest = network_edges(abundances)[0]
+            summary_text = (out_dir / "summary.md").read_text(encoding="utf-8")
+            self.assertIn(
+                f"Strongest stable association: {strongest['taxon_a']} with "
+                f"{strongest['taxon_b']} ({strongest['reading']}, "
+                f"r={strongest['clr_correlation']:+.2f}, stability "
+                f"{strongest['stability']:.2f})",
+                summary_text,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
