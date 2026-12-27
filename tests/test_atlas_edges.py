@@ -201,5 +201,21 @@ class RoundingAndSinglePointTests(unittest.TestCase):
         self.assertAlmostEqual(out["B"][0], math.log(2))
 
 
+class BoundaryInvariantTests(unittest.TestCase):
+    def test_all_equal_values_share_the_middle_rank(self) -> None:
+        self.assertEqual(_ranks([5.0, 5.0, 5.0]), [2.0, 2.0, 2.0])
+
+    def test_spearman_at_minimum_length_three(self) -> None:
+        self.assertAlmostEqual(spearman([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]), 1.0)
+        self.assertAlmostEqual(spearman([1.0, 2.0, 3.0], [3.0, 2.0, 1.0]), -1.0)
+
+    def test_complementarity_links_never_link_a_taxon_to_itself(self) -> None:
+        links = complementarity()
+        self.assertTrue(links)
+        for link in links:
+            self.assertNotEqual(link["producer_taxon"], link["consumer_taxon"])
+            self.assertEqual(link["reading"], "predicted cross-feeding link (synthetic traits)")
+
+
 if __name__ == "__main__":
     unittest.main()
