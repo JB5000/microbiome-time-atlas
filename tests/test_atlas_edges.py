@@ -238,5 +238,17 @@ class DemoEdgeReadingTests(unittest.TestCase):
         self.assertTrue(any(e["reading"] == "positive association" for e in edges))
 
 
+class AbsentMemberTests(unittest.TestCase):
+    def test_absent_pathway_members_contribute_zero(self) -> None:
+        rows = {r["pathway"]: r for r in pathway_trajectories([0, 1, 2], {"TaxonG_stable": [0.1, 0.2, 0.3]})}
+        self.assertEqual(rows["short_chain_fatty_acid"]["series"], [0.1, 0.2, 0.3])
+
+    def test_no_known_taxa_gives_zero_series_everywhere(self) -> None:
+        rows = pathway_trajectories([0, 1], {"Unknown_taxon": [0.5, 0.5]})
+        for row in rows:
+            self.assertEqual(row["series"], [0.0, 0.0])
+            self.assertEqual(row["mean_relative_activity"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
