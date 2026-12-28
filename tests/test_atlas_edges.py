@@ -229,5 +229,14 @@ class PathwayShapeTests(unittest.TestCase):
             self.assertEqual(len(row["series"]), 5)
 
 
+class DemoEdgeReadingTests(unittest.TestCase):
+    def test_demo_network_has_a_stable_positive_association(self) -> None:
+        _times, abundances = generate(seed=7)
+        edges = network_edges(abundances)
+        self.assertTrue(edges)
+        self.assertTrue(all(e["stability"] >= 0.8 for e in edges))
+        self.assertTrue(any(e["reading"] == "positive association" for e in edges))
+
+
 if __name__ == "__main__":
     unittest.main()
