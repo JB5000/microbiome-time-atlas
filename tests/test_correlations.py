@@ -112,5 +112,17 @@ class GenerateSeedZeroTests(unittest.TestCase):
         self.assertEqual(rows["short_chain_fatty_acid"]["trend_spearman"], -0.5)
 
 
+class SingleTaxonTests(unittest.TestCase):
+    def test_one_taxon_has_no_edges(self) -> None:
+        self.assertEqual(network_edges({"TaxonA": [0.1, 0.2, 0.3]}), [])
+
+    def test_complementarity_rows_never_link_a_taxon_to_itself(self) -> None:
+        from microbiome_time_atlas.atlas import complementarity
+
+        rows = complementarity()
+        self.assertTrue(rows)
+        self.assertTrue(all(r["producer_taxon"] != r["consumer_taxon"] for r in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
