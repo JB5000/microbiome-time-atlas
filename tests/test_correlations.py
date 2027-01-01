@@ -102,5 +102,15 @@ class GenerateSeedAndFloatTimesTests(unittest.TestCase):
         self.assertEqual(rows["short_chain_fatty_acid"]["trend_spearman"], 1.0)
 
 
+class GenerateSeedZeroTests(unittest.TestCase):
+    def test_seed_zero_is_deterministic_and_differs_from_default(self) -> None:
+        self.assertEqual(generate(3, 0), generate(3, 0))
+        self.assertNotEqual(generate(3, 0)[1], generate(3, 7)[1])
+
+    def test_trend_ranks_the_timepoint_values(self) -> None:
+        rows = {r["pathway"]: r for r in pathway_trajectories([2, 0, 1], {"TaxonA_riser": [0.1, 0.2, 0.3]})}
+        self.assertEqual(rows["short_chain_fatty_acid"]["trend_spearman"], -0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
